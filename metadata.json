@@ -1,0 +1,6 @@
+{
+  "name": "Digital Marketing Learning Hub",
+  "description": "A comprehensive university-grade Digital Marketing learning platform for Diploma students featuring seven bilingual English–Malay modules, visual diagrams, interactive MCQ and True/False quizzes, and a personal learning dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

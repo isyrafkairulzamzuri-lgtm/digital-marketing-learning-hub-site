@@ -1,0 +1,231 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug, maxLen) {
+      return slug is string && slug.size() >= 1 && slug.size() <= maxLen && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isValidOptionalSlug(slug, maxLen) {
+      return slug is string && slug.size() <= maxLen && slug.matches('^[a-z0-9\\-]*$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidQuizScope(scope) {
+      return scope in [
+        'module-1',
+        'module-2',
+        'module-3',
+        'module-4',
+        'module-5',
+        'module-6',
+        'module-7',
+        'final-quiz'
+      ];
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'theme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'theme', 'lastModuleId', 'lastChapterId', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.theme in ['dark', 'light']
+        && (!('lastModuleId' in data) || isValidOptionalSlug(data.lastModuleId, 64))
+        && (!('lastChapterId' in data) || isValidOptionalSlug(data.lastChapterId, 100))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChapterProgress(data, userId) {
+      return data.keys().hasAll(['uid', 'moduleId', 'chapterId', 'completed', 'completedAt'])
+        && data.keys().hasOnly(['uid', 'moduleId', 'chapterId', 'completed', 'completedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && isValidSlug(data.moduleId, 64)
+        && isValidSlug(data.chapterId, 100)
+        && data.completed is bool
+        && data.completedAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.keys().hasAll(['uid', 'moduleId', 'chapterId', 'moduleTitle', 'chapterTitle', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'moduleId', 'chapterId', 'moduleTitle', 'chapterTitle', 'createdAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && isValidSlug(data.moduleId, 64)
+        && isValidSlug(data.chapterId, 100)
+        && data.moduleTitle is string && data.moduleTitle.size() >= 1 && data.moduleTitle.size() <= 80
+        && data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 140
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data, userId) {
+      return data.keys().hasAll(['uid', 'quizScope', 'quizTitle', 'score', 'total', 'percentage', 'submittedAt'])
+        && data.keys().hasOnly(['uid', 'quizScope', 'quizTitle', 'score', 'total', 'percentage', 'submittedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.quizScope is string && data.quizScope.size() >= 1 && data.quizScope.size() <= 32
+        && isValidQuizScope(data.quizScope)
+        && data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 120
+        && data.score is int && data.score >= 0 && data.score <= 100
+        && data.total is int && data.total >= 1 && data.total <= 100
+        && data.score <= data.total
+        && data.percentage is int && data.percentage >= 0 && data.percentage <= 100
+        && data.submittedAt is timestamp;
+    }
+
+    function isValidReadingActivity(data, userId) {
+      return data.keys().hasAll(['uid', 'moduleId', 'chapterId', 'moduleTitle', 'chapterTitle', 'visitedAt'])
+        && data.keys().hasOnly(['uid', 'moduleId', 'chapterId', 'moduleTitle', 'chapterTitle', 'visitedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && isValidSlug(data.moduleId, 64)
+        && isValidSlug(data.chapterId, 100)
+        && data.moduleTitle is string && data.moduleTitle.size() >= 1 && data.moduleTitle.size() <= 80
+        && data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 140
+        && data.visitedAt is timestamp;
+    }
+
+    // Student Profile & Subcollections (strictly isolated per student)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastModuleId', 'lastChapterId', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'theme', 'lastModuleId', 'lastChapterId', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'info' && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isValidId(docId) && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(docId) && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Chapter completion progress
+      match /chapterProgress/{progressId} {
+        allow get: if isValidId(userId) && isValidId(progressId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(progressId)
+          && isOwner(userId)
+          && isValidChapterProgress(incoming(), userId)
+          && incoming().completedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(progressId)
+          && isOwner(userId)
+          && isValidChapterProgress(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().moduleId == existing().moduleId
+          && incoming().chapterId == existing().chapterId
+          && incoming().completedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedAt']);
+        allow delete: if isValidId(userId) && isValidId(progressId) && isOwner(userId);
+      }
+
+      // Bookmarked reading chapters
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(bookmarkId)
+          && isOwner(userId)
+          && isValidBookmark(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+      }
+
+      // Immutable graded quiz attempt history
+      match /quizAttempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(attemptId)
+          && isOwner(userId)
+          && isValidQuizAttempt(incoming(), userId)
+          && incoming().submittedAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // Recent reading activity
+      match /readingActivity/{activityId} {
+        allow get: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(activityId)
+          && isOwner(userId)
+          && isValidReadingActivity(incoming(), userId)
+          && incoming().visitedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(activityId)
+          && isOwner(userId)
+          && isValidReadingActivity(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().moduleId == existing().moduleId
+          && incoming().chapterId == existing().chapterId
+          && incoming().visitedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['moduleTitle', 'chapterTitle', 'visitedAt']);
+        allow delete: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+      }
+    }
+  }
+}
