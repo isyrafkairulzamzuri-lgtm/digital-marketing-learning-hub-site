@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: '/digital-marketing-learning-hub-site/',
     plugins: [
       react(),
       tailwindcss(),

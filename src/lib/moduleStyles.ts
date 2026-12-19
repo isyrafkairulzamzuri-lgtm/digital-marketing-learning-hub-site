@@ -1,4 +1,10 @@
 import type { ModuleAccent } from '../types/curriculum';
+import heroDigitalMarketing from '../assets/images/hero_digital_marketing_1797693774130.jpg';
+import moduleSocialMedia from '../assets/images/module_social_media_1797693773255.jpg';
+import moduleContentMarketing from '../assets/images/module_content_marketing_1797693774876.jpg';
+import moduleWebsiteMarketing from '../assets/images/module_website_marketing_1797693774779.jpg';
+import moduleVisualStorytelling from '../assets/images/module_visual_storytelling_1797693774918.jpg';
+import moduleSeoAnalytics from '../assets/images/module_seo_analytics_1797693774512.jpg';
 
 export const MODULE_ACCENTS: Record<number, ModuleAccent> = {
   1: {
@@ -87,13 +93,12 @@ export const MODULE_ACCENTS: Record<number, ModuleAccent> = {
   },
 };
 
-export const HERO_IMAGE_URL =
-  '/src/assets/images/hero_digital_marketing_1797693774130.jpg';
+export const HERO_IMAGE_URL = heroDigitalMarketing;
 
 export const MODULE_IMAGES: Record<number, string> = {
-  1: '/src/assets/images/module_social_media_1797693773255.jpg',
-  2: '/src/assets/images/module_content_marketing_1797693774876.jpg',
-  3: '/src/assets/images/module_website_marketing_1797693774779.jpg',
-  4: '/src/assets/images/module_visual_storytelling_1797693774918.jpg',
-  5: '/src/assets/images/module_seo_analytics_1797693774512.jpg',
+  1: moduleSocialMedia,
+  2: moduleContentMarketing,
+  3: moduleWebsiteMarketing,
+  4: moduleVisualStorytelling,
+  5: moduleSeoAnalytics,
 };
